@@ -29,11 +29,10 @@ opens this guide from its **Open Guide** button.
   scales the live consistency correction, while Auto Gain uses a fixed
   integrated-loudness trim derived during Learn. This is a beta release
   intended for testing.
-- **AllAGater** — a linked-stereo dialogue gate with a continuously variable
-  curved closed-state transfer between Threshold and Target. It shares
-  Expanderer's finite RMS detector, signed hysteresis, linear-amplitude timing
-  and configurable Pre-open, while Curve controls how strongly the closed path
-  bends toward Target. This is an early beta release intended for testing.
+- **AllAGater** — a linked-stereo dialogue gate with a three-knee closed-state
+  transfer, a fixed quiet-input attenuation shelf, and a transfer graph.
+  It shares Expanderer's finite RMS detector, signed hysteresis,
+  linear-amplitude timing, and configurable Pre-open.
 - **TriLeveler Pro** — a long-form voice leveller with separately limited
   fast, medium and slow correction, optional lookahead, speech/room-tone
   learning, a room-tone threshold learner, and an ambience-preserving path.
@@ -47,6 +46,27 @@ opens this guide from its **Open Guide** button.
   leaves still-quieter room tone unchanged. It includes finite RMS detection,
   signed hysteresis, linear-amplitude gate timing and configurable Pre-open.
   This is an early beta release intended for testing.
+
+### AllAGater transfer controls
+
+- **Threshold** and **Target** set the input levels at the centres of the
+  upper and lower knees. Threshold also triggers the gate to open.
+- **Curve** runs from the strongest gate shape at 0% to finite-range expansion
+  at 100%. At 100% with Target GR set to 0 dB, the transfer is unity.
+- **Knee** smooths all three bends. It is a full width in dB and is limited to
+  half the Threshold–Target span. With Threshold at −40 dB and Target at
+  −60 dB, the maximum Knee is 10 dB.
+- **Target GR** sets the closed gate's fixed attenuation below the lower knee
+  (0–120 dB, default 0 dB). Quiet signals on that shelf retain a 1:1 slope.
+
+The graph shows the fully closed transfer before the Output control. Requested
+GR shows the reduction requested by the transfer. Applied GR reflects the
+gate envelope and is also reported to REAPER's FX meter. Both meters hold their
+peaks for 750 ms.
+
+Version 2 keeps the existing parameter slots and reverses the Curve direction.
+The new transfer law gives existing Curve settings and envelopes a different
+response. Audition them after updating, including any old 0% unity settings.
 
 ## Install with ReaPack
 1. Open ReaPack in REAPER.

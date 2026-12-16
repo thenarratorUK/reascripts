@@ -12,7 +12,7 @@ Total public scripts indexed: 70
 | --- | --- | --- |
 | `TriLevelerPro.jsfx` | Learns a voice-level target and room-tone threshold, then applies limited fast, medium and slow voice correction while preserving ambience outside speech. | Early beta; includes live learning progress. |
 | `Adapterer.jsfx` | Learns a narration baseline and optionally matches it to one of 14 embedded voice-reference profiles. | Beta release. |
-| `AllAGater.jsfx` | Applies a curved finite-target gate with linked finite-RMS detection, signed hysteresis, linear-amplitude timing, and Pre-open. | Early beta. |
+| `AllAGater.jsfx` | Applies a three-knee gate with a quiet-input attenuation shelf, a closed-state transfer graph, and peak-hold metering. | [Transfer controls and version 2 compatibility](README.md#allagater-transfer-controls). |
 | `Compressorer.jsfx` | Applies two or three gentle serial compressor stages with linked or manual setup and ReaComp-style timing. | Early beta. |
 | `Expanderer.jsfx` | Applies maximum attenuation near Threshold, then progressively returns to unity toward a lower Target. | Early beta. |
 

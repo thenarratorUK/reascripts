@@ -1,18 +1,19 @@
 desc:AllAGater
 tags: dynamics gate expander dialogue narration
 author: David Winter
-version: 1.0.0
+version: 2.0.0
 options:maxmem=1000000
 
 /*
   AllAGater
 
-  ReaGate-style linked detector/state/envelope plus a curved finite-target
-  closed-state transfer. Curve 0% is exact unity. Increasing Curve morphs the
-  closed path toward a rounded gate-like drop to Target, while never applying
-  positive gain. At and below Target the closed path returns to unity.
+  ReaGate-style linked detector/state/envelope with a three-knee closed-state
+  transfer. Curve 0% is most gate-like. At 100%, only the finite-range
+  expansion set by Target GR remains. Target GR sets the quiet-input shelf.
+  Threshold and Target mark the centres of the outer knees.
 
-  The native JSFX slider panel is the complete UI for this functional v1.
+  Version 1 used the opposite Curve direction and a different transfer law.
+  Saved values and envelopes retain their numbers and should be re-auditioned.
 */
 
 slider1:threshold_db=-38<-100,0,0.1>Threshold [dB]
@@ -28,8 +29,10 @@ slider10:pre_open_ms=2<0,100,0.1>Pre-open [ms]
 
 slider11:meter_detector_db=-120<-120,12,0.1>Detected Input [dB]
 slider12:meter_openness=0<0,1,0.01>Gate Openness
-slider13:meter_target_gr_db=0<0,120,0.1>Target GR [dB]
-slider14:meter_applied_gr_db=0<0,120,0.1>Applied GR [dB]
+slider13:meter_requested_gr_db=0<0,180,0.1>Requested GR [dB]
+slider14:meter_applied_gr_db=0<0,180,0.1>Applied GR [dB]
+slider15:knee_db=0<0,60,0.1>Knee [dB]
+slider16:target_gr_db=0<0,120,0.1>Target GR [dB]
 
 in_pin:left input
 in_pin:right input
@@ -43,16 +46,23 @@ out_pin:right output
   minimum_target_gap_db = 1;
   maximum_rms_ms = 200;
   maximum_pre_open_ms = 100;
-  parameter_epsilon = 0.000000001;
+  meter_hold_samples = max(1, floor(max(srate, 1)*0.75+0.5));
+  ext_gr_meter = 0;
+  gfx_ext_retina = 1;
+
+  // Separate tables let the graph follow the sliders without reading or
+  // rewriting the audio thread's lookup while it is in use.
+  transfer_knee_steps = 64;
+  transfer_capacity = 3*(transfer_knee_steps+1);
 
   rms_capacity = max(1, ceil(max(srate, 1)*maximum_rms_ms*0.001)+1);
-  rms_buffer_base = 0;
+  rms_buffer_base = 4*transfer_capacity;
   pre_open_capacity = max(1,
     ceil(max(srate, 1)*maximum_pre_open_ms*0.001)+1);
   pre_open_left_base = rms_buffer_base+rms_capacity;
   pre_open_right_base = pre_open_left_base+pre_open_capacity;
   total_memory_samples = pre_open_right_base+pre_open_capacity;
-  memset(0, 0, total_memory_samples);
+  memset(rms_buffer_base, 0, total_memory_samples-rms_buffer_base);
 
   function AGClamp(value, lower_bound, upper_bound)
   (
@@ -80,41 +90,120 @@ out_pin:right output
     );
   );
 
-  // Quintic smootherstep. Value, first derivative, and second derivative are
-  // continuous at both ends of the 0..1 interval.
-  function SmootherStep(value)
-  local(z)
+  // Integral of quintic smootherstep across a symmetric hinge.
+  function SmoothHinge(z, half_width)
+  local(p, p2)
   (
-    z = AGClamp(value, 0, 1);
-    z*z*z*(z*(z*6-15)+10);
+    half_width <= 0 ? max(0, z) :
+    z <= -half_width ? 0 :
+    z >= half_width ? z : (
+      p = (z+half_width)/(2*half_width);
+      p2 = p*p;
+      2*half_width*p2*p2*(2.5+p*(p-3));
+    );
   );
 
-  // Static AllAGater transfer. Threshold and Target are the two unity points.
-  // Curve morphs from exact identity toward a rounded finite-target gate.
-  // The mapping is constructed so mapped position v is never less than input
-  // position u, which guarantees target_output_db <= input_db.
-  function AllAGaterTargetGR(input_db)
-  local(span_db, u, z, s, v, target_output_db, result)
-  global(threshold_db, target_db, curve_amount, curve_width,
-    parameter_epsilon)
+  // Sample each bend in the parametric domain, including both endpoints.
+  // Between bends the transfer is exactly linear. Sampling each bend on its
+  // own keeps narrow knees and hard corners accurate at any Threshold span.
+  function BuildTransfer(base, threshold, target, curve, knee, shelf)
+  local(span, amount, outer_width, centre_width, offset, bend, centre,
+    width, steps, step, t, lower, upper, deformation)
+  instance(input_nodes, gr_nodes, points, unity, threshold_db, target_db,
+    curve_percent, knee_db, shelf_db)
+  global(transfer_capacity, transfer_knee_steps, target_floor_db,
+    minimum_target_gap_db)
   (
-    result = 0;
+    threshold = AGClamp(threshold, -100, 0);
+    target = AGClamp(target, target_floor_db, threshold-minimum_target_gap_db);
+    curve = AGClamp(curve, 0, 100);
+    span = threshold-target;
+    knee = AGClamp(knee, 0, span*0.5);
+    shelf = AGClamp(shelf, 0, 120);
 
-    input_db < threshold_db && input_db > target_db &&
-      curve_amount > parameter_epsilon ? (
-      span_db = max(threshold_db-target_db, parameter_epsilon);
-      u = AGClamp((threshold_db-input_db)/span_db, 0, 1);
-      z = AGClamp(u/max(curve_width, parameter_epsilon), 0, 1);
-      s = SmootherStep(z);
+    points == 0 || threshold != threshold_db || target != target_db ||
+      curve != curve_percent || knee != knee_db || shelf != shelf_db ? (
+      threshold_db = threshold;
+      target_db = target;
+      curve_percent = curve;
+      knee_db = knee;
+      shelf_db = shelf;
+      input_nodes = base;
+      gr_nodes = base+transfer_capacity;
+      unity = curve == 100 && shelf == 0;
+      amount = (1-curve*0.01)*19/21;
 
-      v = u+curve_amount*(1-u)*s;
-      v = AGClamp(v, u, 1);
+      // AllAGater's Knee is a full width, unlike Compressorer's half-width.
+      // At the maximum setting, adjacent knees can touch in t without overlap.
+      outer_width = knee/(2*span);
+      centre_width = max(0.24*curve*0.01, outer_width);
+      offset = amount*SmoothHinge(0, outer_width);
+      points = 0;
+      bend = 0;
+      loop(3,
+        centre = bend*0.5;
+        width = bend == 1 ? centre_width : outer_width;
+        steps = width > 0 ? transfer_knee_steps : 0;
+        step = 0;
+        loop(steps+1,
+          t = centre+width*(2*step/max(1, steps)-1);
+          lower = SmoothHinge(t, outer_width);
+          upper = SmoothHinge(t-1, outer_width);
+          deformation = amount*(lower-2*SmoothHinge(t-0.5, centre_width)+upper);
+          input_nodes[points] = target+span*(t+deformation-offset);
+          gr_nodes[points] = max(0, 2*span*deformation+shelf*(1-lower+upper));
+          points += 1;
+          step += 1;
+        );
+        bend += 1;
+      );
+      1;
+    ) : 0;
+  );
 
-      target_output_db = threshold_db-span_db*v;
-      result = max(0, input_db-target_output_db);
+  // Invert Input(t) by interpolating adjacent points in input dB. The shelves
+  // take the fast paths. Input and output are monotonic at the knots, so
+  // linear interpolation preserves monotonicity and attenuation between them.
+  function TransferReduction(input_db)
+  local(lo, hi, mid, fraction)
+  instance(input_nodes, gr_nodes, points, unity, shelf_db)
+  (
+    unity || input_db >= input_nodes[points-1] ? 0 :
+    input_db <= input_nodes[0] ? shelf_db : (
+      lo = 0;
+      hi = points-1;
+      while (hi-lo > 1) (
+        mid = floor((lo+hi)*0.5);
+        input_db < input_nodes[mid] ? hi = mid : lo = mid;
+      );
+      fraction = (input_db-input_nodes[lo])/(input_nodes[hi]-input_nodes[lo]);
+      gr_nodes[lo]+fraction*(gr_nodes[hi]-gr_nodes[lo]);
     );
+  );
 
-    result;
+  // Display-only peak hold, following Compressorer's 750 ms block timing.
+  function PeakHoldInitialise()
+  instance(held_db, remaining_samples)
+  (
+    held_db = 0;
+    remaining_samples = 0;
+  );
+
+  function PeakHoldUpdate(current_db)
+  instance(held_db, remaining_samples)
+  global(meter_hold_samples, samplesblock)
+  (
+    current_db >= held_db ? (
+      held_db = current_db;
+      remaining_samples = meter_hold_samples;
+    ) : (
+      remaining_samples = max(0, remaining_samples-samplesblock);
+      remaining_samples <= 0 ? (
+        held_db = current_db;
+        remaining_samples = meter_hold_samples;
+      );
+    );
+    floor(held_db*10+0.5)/10;
   );
 
   function ConfigureRMS()
@@ -137,32 +226,42 @@ out_pin:right output
   );
 
   function ApplyParameters()
-  local(original_threshold, original_target, original_curve,
+  local(original_threshold, original_target, original_curve, original_knee,
+    original_target_gr,
     parameter_change_mask)
-  global(threshold_db, target_db, curve_percent, curve_amount, curve_width,
+  global(threshold_db, target_db, curve_percent, knee_db, target_gr_db,
     target_floor_db, minimum_target_gap_db, hysteresis_db,
     pre_open_ms, maximum_pre_open_ms, pre_open_capacity, pre_open_samples,
     attack_ms, hold_ms, release_ms, output_db, srate,
     attack_samples, hold_samples, release_samples, attack_step, release_step,
     attack_counter, hold_counter, open_threshold_linear,
     close_threshold_linear, output_gain_target, output_gain_step,
-    pdc_delay, pdc_bot_ch, pdc_top_ch, ext_tail_size)
+    pdc_delay, pdc_bot_ch, pdc_top_ch, ext_tail_size,
+    audio_transfer*, detector_db, closed_gr_db, audio_started,
+    transfer_slew_samples, transfer_slew_remaining, transfer_gr_offset,
+    transfer_gr_step)
   (
     original_threshold = threshold_db;
     original_target = target_db;
     original_curve = curve_percent;
+    original_knee = knee_db;
+    original_target_gr = target_gr_db;
 
     threshold_db = AGClamp(threshold_db, -100, 0);
     target_db = AGClamp(target_db, target_floor_db,
       threshold_db-minimum_target_gap_db);
     curve_percent = AGClamp(curve_percent, 0, 100);
+    knee_db = AGClamp(knee_db, 0, (threshold_db-target_db)*0.5);
+    target_gr_db = AGClamp(target_gr_db, 0, 120);
 
-    curve_amount = curve_percent*0.01;
-
-    // v1 perceptual mapping. Keep this isolated: listening tests may justify a
-    // different Curve->width relationship without changing transfer invariants.
-    curve_width = 1-0.75*curve_amount;
-    curve_width = AGClamp(curve_width, 0.25, 1);
+    // Fade the change in reduction at the last detector level over 5 ms.
+    // The current detector and gate envelope keep responding at full speed.
+    audio_transfer.BuildTransfer(0, threshold_db, target_db, curve_percent,
+      knee_db, target_gr_db) && audio_started ? (
+      transfer_gr_offset = closed_gr_db-audio_transfer.TransferReduction(detector_db);
+      transfer_slew_remaining = transfer_slew_samples;
+      transfer_gr_step = transfer_gr_offset/transfer_slew_samples;
+    );
 
     hysteresis_db = AGClamp(hysteresis_db, -24, 0);
     open_threshold_linear = DBToAmplitude(threshold_db);
@@ -198,6 +297,10 @@ out_pin:right output
       parameter_change_mask += 2^1;
     abs(curve_percent-original_curve) > 0.0000001 ?
       parameter_change_mask += 2^2;
+    abs(knee_db-original_knee) > 0.0000001 ?
+      parameter_change_mask += 2^14;
+    abs(target_gr_db-original_target_gr) > 0.0000001 ?
+      parameter_change_mask += 2^15;
     parameter_change_mask ? sliderchange(parameter_change_mask);
   );
 
@@ -215,13 +318,19 @@ out_pin:right output
   openness = 0;
   attack_counter = 0;
   hold_counter = 0;
-  target_gr_db = 0;
+  requested_gr_db = 0;
+  closed_gr_db = 0;
   closed_gain = 1;
   actual_gain = 1;
   actual_gr_db = 0;
   output_gain_smoothed = DBToAmplitude(output_db);
-  curve_amount = 0;
-  curve_width = 1;
+  audio_started = 0;
+  block_requested_gr_db = 0;
+  block_applied_gr_db = 0;
+  transfer_slew_samples = max(1, floor(max(srate, 1)*0.005+0.5));
+  transfer_slew_remaining = 0;
+  requested_gr_display.PeakHoldInitialise();
+  applied_gr_display.PeakHoldInitialise();
   ApplyParameters();
   output_gain_smoothed = output_gain_target;
 
@@ -235,8 +344,11 @@ out_pin:right output
   // state and notify REAPER only when a displayed value actually changes.
   new_meter_detector_db = AGClamp(floor(detector_db*10+0.5)/10, -120, 12);
   new_meter_openness = AGClamp(floor(openness*100+0.5)/100, 0, 1);
-  new_meter_target_gr_db = AGClamp(floor(target_gr_db*10+0.5)/10, 0, 120);
-  new_meter_applied_gr_db = AGClamp(floor(actual_gr_db*10+0.5)/10, 0, 120);
+  new_meter_requested_gr_db = requested_gr_display.PeakHoldUpdate(block_requested_gr_db);
+  new_meter_applied_gr_db = applied_gr_display.PeakHoldUpdate(block_applied_gr_db);
+  ext_gr_meter = -new_meter_applied_gr_db;
+  block_requested_gr_db = 0;
+  block_applied_gr_db = 0;
   meter_change_mask = 0;
   abs(meter_detector_db-new_meter_detector_db) > 0.000001 ? (
     meter_detector_db = new_meter_detector_db;
@@ -246,8 +358,8 @@ out_pin:right output
     meter_openness = new_meter_openness;
     meter_change_mask += 2^11;
   );
-  abs(meter_target_gr_db-new_meter_target_gr_db) > 0.000001 ? (
-    meter_target_gr_db = new_meter_target_gr_db;
+  abs(meter_requested_gr_db-new_meter_requested_gr_db) > 0.000001 ? (
+    meter_requested_gr_db = new_meter_requested_gr_db;
     meter_change_mask += 2^12;
   );
   abs(meter_applied_gr_db-new_meter_applied_gr_db) > 0.000001 ? (
@@ -317,16 +429,23 @@ out_pin:right output
   openness = AGClamp(openness, 0, 1);
   abs(openness) < 0.000000000001 ? openness = 0;
 
-  // 3. Curved finite-target closed-state law. This remains level-dependent
-  // after the gate closes. Above Threshold and at/below Target it is unity.
-  target_gr_db = AllAGaterTargetGR(detector_db);
-  target_gr_db = AGClamp(target_gr_db, 0, 120);
-  closed_gain = DBToAmplitude(-target_gr_db);
+  // 3. Closed-state reduction before the gate envelope and Output gain.
+  requested_gr_db = audio_transfer.TransferReduction(detector_db);
+  closed_gr_db = requested_gr_db;
+  transfer_slew_remaining > 0 ? (
+    closed_gr_db = max(0, requested_gr_db+transfer_gr_offset);
+    transfer_gr_offset -= transfer_gr_step;
+    transfer_slew_remaining -= 1;
+  );
+  closed_gain = DBToAmplitude(-closed_gr_db);
+  audio_started = 1;
 
   // 4. ReaGate's openness E is linear amplitude. Interpolate gains, not dB GR.
   actual_gain = closed_gain+openness*(1-closed_gain);
   actual_gain = AGClamp(actual_gain, closed_gain, 1);
   actual_gr_db = max(0, -AmplitudeToDB(actual_gain));
+  block_requested_gr_db = max(block_requested_gr_db, requested_gr_db);
+  block_applied_gr_db = max(block_applied_gr_db, actual_gr_db);
 
   output_gain_smoothed += output_gain_step*
     (output_gain_target-output_gain_smoothed);
@@ -348,3 +467,121 @@ out_pin:right output
 
   spl0 = delayed_left*applied_multiplier;
   spl1 = delayed_right*applied_multiplier;
+
+@gfx 420 380
+
+  function GraphX(value)
+  global(graph_left, graph_min, graph_pixels_per_db)
+  (
+    graph_left+(value-graph_min)*graph_pixels_per_db;
+  );
+
+  function GraphY(value)
+  global(graph_bottom, graph_min, graph_pixels_per_db)
+  (
+    graph_bottom-(value-graph_min)*graph_pixels_per_db;
+  );
+
+  function DrawMarker(level, red, green, blue)
+  local(x, y)
+  global(graph_top, graph_bottom, gfx_scale, graph_transfer*)
+  (
+    x = GraphX(level);
+    y = GraphY(level-graph_transfer.TransferReduction(level));
+    gfx_set(red, green, blue, 0.42);
+    gfx_line(x, graph_top, x, graph_bottom);
+    gfx_set(red, green, blue, 1);
+    gfx_circle(x, y, 3*gfx_scale, 1);
+  );
+
+  gfx_scale = max(1, gfx_ext_retina);
+  gfx_set(0.035, 0.045, 0.050, 1);
+  gfx_rect(0, 0, gfx_w, gfx_h, 1);
+
+  graph_size = min(gfx_w-74*gfx_scale, gfx_h-76*gfx_scale);
+  graph_size >= 70*gfx_scale ? (
+    // Read the controls directly so the display also follows edits when the
+    // transport is stopped. Plot the same knots used for DSP interpolation.
+    graph_transfer.BuildTransfer(2*transfer_capacity, threshold_db, target_db,
+      curve_percent, knee_db, target_gr_db);
+    graph_inputs = graph_transfer.input_nodes;
+    graph_reductions = graph_transfer.gr_nodes;
+    graph_points = graph_transfer.points;
+    graph_shelf = graph_transfer.shelf_db;
+    graph_span = graph_transfer.threshold_db-graph_transfer.target_db;
+    graph_padding = max(3, 0.12*max(graph_span, graph_shelf));
+    graph_min = floor(graph_inputs[0]-graph_shelf-graph_padding);
+    graph_max = ceil(graph_inputs[graph_points-1]+graph_padding);
+    graph_range = graph_max-graph_min;
+    graph_pixels_per_db = graph_size/graph_range;
+    graph_left = floor((gfx_w-graph_size+32*gfx_scale)*0.5);
+    graph_right = graph_left+graph_size;
+    graph_top = floor((gfx_h-graph_size-8*gfx_scale)*0.5);
+    graph_bottom = graph_top+graph_size;
+
+    gfx_set(0.10, 0.13, 0.14, 1);
+    gfx_rect(graph_left, graph_top, graph_size, graph_size, 1);
+    gfx_setfont(1, "Arial", 10*gfx_scale);
+    graph_grid_step = graph_range <= 10 ? 2 : graph_range <= 30 ? 5 :
+      graph_range <= 60 ? 10 : graph_range <= 120 ? 20 : 50;
+    graph_tick = ceil(graph_min/graph_grid_step)*graph_grid_step;
+    while (graph_tick <= graph_max) (
+      grid_x = GraphX(graph_tick);
+      grid_y = GraphY(graph_tick);
+      gfx_set(0.19, 0.23, 0.24, 1);
+      gfx_line(grid_x, graph_top, grid_x, graph_bottom);
+      gfx_line(graph_left, grid_y, graph_right, grid_y);
+
+      gfx_set(0.63, 0.69, 0.68, 1);
+      sprintf(#grid_label, "%d", graph_tick);
+      gfx_measurestr(#grid_label, label_width, label_height);
+      gfx_x = grid_x-0.5*label_width;
+      gfx_y = graph_bottom+4*gfx_scale;
+      gfx_drawstr(#grid_label);
+      gfx_x = graph_left-label_width-6*gfx_scale;
+      gfx_y = grid_y-0.5*label_height;
+      gfx_drawstr(#grid_label);
+      graph_tick += graph_grid_step;
+    );
+
+    gfx_set(0.55, 0.59, 0.60, 0.50);
+    gfx_line(graph_left, graph_bottom, graph_right, graph_top);
+
+    gfx_set(0.27, 0.92, 0.61, 1);
+    previous_x = GraphX(graph_min+graph_shelf);
+    previous_y = graph_bottom;
+    graph_point = 0;
+    loop(graph_points,
+      graph_input = graph_inputs[graph_point];
+      curve_x = GraphX(graph_input);
+      curve_y = GraphY(graph_input-graph_reductions[graph_point]);
+      gfx_line(previous_x, previous_y, curve_x, curve_y);
+      previous_x = curve_x;
+      previous_y = curve_y;
+      graph_point += 1;
+    );
+    gfx_line(previous_x, previous_y, graph_right, graph_top);
+
+    DrawMarker(graph_transfer.target_db, 0.39, 0.62, 0.98);
+    DrawMarker(graph_transfer.threshold_db, 0.91, 0.61, 0.23);
+
+    gfx_set(0.89, 0.93, 0.92, 1);
+    gfx_x = graph_left;
+    gfx_y = graph_top-18*gfx_scale;
+    gfx_drawstr("Output (dB)");
+    gfx_measurestr("Input (dB)", label_width, label_height);
+    gfx_x = graph_left+0.5*(graph_size-label_width);
+    gfx_y = graph_bottom+20*gfx_scale;
+    gfx_drawstr("Input (dB)");
+
+    graph_size >= 185*gfx_scale ? (
+      gfx_set(0.39, 0.62, 0.98, 1);
+      gfx_x = graph_right-113*gfx_scale;
+      gfx_y = graph_top-18*gfx_scale;
+      gfx_drawstr("Target");
+      gfx_set(0.91, 0.61, 0.23, 1);
+      gfx_x = graph_right-62*gfx_scale;
+      gfx_y = graph_top-18*gfx_scale;
+      gfx_drawstr("Threshold");
+    );
+  );
