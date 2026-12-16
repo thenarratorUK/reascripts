@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<index version="1" name="thenarratorUK ReaScripts" commit="2af34b5215de632d9df552bbccb9b30205d1ad9a">
+<index version="1" name="thenarratorUK ReaScripts" commit="05d2fdd2ac3850992eaf6f79f80cf94b816a2479">
   <category name="Plugins">
     <reapack name="Adaptive Phase Rotator.jsfx" type="effect" desc="Adaptive Phase Rotator">
       <version name="0.3.0" author="David Winter" time="2026-09-06T18:50:50Z">
@@ -17,6 +17,10 @@
       </version>
     </reapack>
     <reapack name="AllAGater.jsfx" type="effect" desc="AllAGater">
+      <version name="2.0.0" author="David Winter" time="2026-12-16T22:39:04Z">
+        <changelog><![CDATA[Rebuilds the closed transfer around linked Threshold, Target and centre knees. Curve 0% is now most gate-like and 100% leaves finite-range expansion set by Target GR. Adds a fixed quiet-input attenuation shelf, a transfer graph and independent 750 ms peak holds for Requested and Applied GR. Existing Curve settings and envelopes retain their values and should be re-auditioned.]]></changelog>
+        <source main="main">https://github.com/thenarratorUK/reascripts/raw/05d2fdd2ac3850992eaf6f79f80cf94b816a2479/Effects/AllAGater/AllAGater.jsfx</source>
+      </version>
       <version name="1.0.0" author="David Winter" time="2026-09-12T13:12:10Z">
         <changelog><![CDATA[Initial public beta. Adds a curved finite-target gate using Expanderer's linked finite-RMS detector, signed hysteresis, linear-amplitude Attack and Release, retriggerable Hold, and genuine stereo Pre-open with reported PDC. Dialogue defaults are -38 dB Threshold, -80 dB Target, -16 dB Hysteresis, 2 ms Pre-open, 35 ms Attack, 4 ms Hold and 100 ms Release.]]></changelog>
         <source main="main">https://github.com/thenarratorUK/reascripts/raw/5e8263e38935b7871340046da1beab1db41dd7d3/Effects/AllAGater/AllAGater.jsfx</source>
