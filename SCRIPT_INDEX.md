@@ -2,7 +2,7 @@
 
 Index of the scripts currently published in this repository. The ReaPack `index.xml` is the install manifest; this file is the plain-language reference.
 
-Total public scripts indexed: 80
+Total public scripts indexed: 82
 
 > **Legacy workflow note:** The breath-detection/reduction workflow, the automated click-detection/reduction workflow, and `Re-Import Rendered Files.lua` are retained for reference and experimentation but are **not part of David Winter's current production workflow**. The two Click Double-Checker scripts are separate tail-click QC tools and remain current.
 
@@ -135,7 +135,9 @@ These automated detection/reduction scripts belong to the same older cleanup sys
 | --- | --- | --- |
 | `Check for Empty Tracks in 15-Minute Checkpoint.lua` | Checks regions for empty tracks and reports items with take or item FX. | Checkpoint QC helper. |
 | `Check Gaps Between Items.lua` | Finds long pauses or gaps between items on non-excluded tracks. | Workflow-specific; tied to a particular multicast/project-structure variant rather than general audiobook QC. |
+| `Detect Long Pauses.lua` | Analyses the selected tracks together and adds a "Long Pause?" marker wherever all of them are silent for more than 1.2 seconds. | Uses the time selection if there is one. Measures before track FX. |
 | `Duplicate Empty Item Checker.lua` | Reports duplicate item notes and their item locations. | Project hygiene helper. |
+| `Find Text in Item Notes.lua` | Finds the item notes that best match some typed text, then selects and shows those items. | Tolerates small spelling differences and partial quotes. |
 | `Play-Pause when Proofing.lua` | Toggles playback and moves the Proofed up to here marker when pausing. | Proofing helper. |
 | `Validate Items on Correct Tracks.lua` | Checks bracket-derived character names against track names and can move mismatched empty items. | Character-track validation helper. |
 
