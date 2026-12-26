@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<index version="1" name="thenarratorUK ReaScripts" commit="e9f8e612814e89a8776d25423e118fa355cbb201">
+<index version="1" name="thenarratorUK ReaScripts" commit="cf797df3148f616fb5a5c025484014a482fd79cf">
   <category name="Plugins">
     <reapack name="Adaptive Phase Rotator.jsfx" type="effect" desc="Adaptive Phase Rotator">
       <version name="0.3.0" author="David Winter" time="2026-09-06T18:50:50Z">
@@ -110,6 +110,12 @@
     <reapack name="Build_and_Update_from_Sources.lua" type="script" desc="Build &amp; Update from ./Sources CSV (fully explained inline; variable placeholders; A/B routes)">
       <version name="3.4" author="David Winter" time="2026-09-06T21:38:45Z">
         <source main="main">https://github.com/thenarratorUK/reascripts/raw/5dab56d2d89983fa8bd8024c5323690a105ded4a/Build_and_Update_from_Sources.lua</source>
+      </version>
+    </reapack>
+    <reapack name="Bulk Import Hero Pickups.lua" type="script" desc="Bulk Import Hero Pickups">
+      <version name="1.0" author="David Winter" time="2026-12-26T22:55:39Z">
+        <changelog><![CDATA[Initial ReaPack release. Imports pickup CSVs exported from The Narrator's Hero into the matching chapter regions and skips pickups already in the project.]]></changelog>
+        <source main="main">https://github.com/thenarratorUK/reascripts/raw/cf797df3148f616fb5a5c025484014a482fd79cf/Bulk%20Import%20Hero%20Pickups.lua</source>
       </version>
     </reapack>
     <reapack name="Bulk Import Pozotron Pickups.lua" type="script" desc="Import multiple CSV marker files, align them to their corresponding regions, set project start time, and apply marker colors">
