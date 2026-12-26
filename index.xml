@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<index version="1" name="thenarratorUK ReaScripts" commit="cf797df3148f616fb5a5c025484014a482fd79cf">
+<index version="1" name="thenarratorUK ReaScripts" commit="65641f9fee1655d41f305b68ed0e8082dfb6b9d6">
   <category name="Plugins">
     <reapack name="Adaptive Phase Rotator.jsfx" type="effect" desc="Adaptive Phase Rotator">
       <version name="0.3.0" author="David Winter" time="2026-09-06T18:50:50Z">
@@ -250,6 +250,12 @@
         <source main="main">https://github.com/thenarratorUK/reascripts/raw/294314dba877f5aaf60933fa0d09f2755f29aeea/Decrease%20Peak%20Display.lua</source>
       </version>
     </reapack>
+    <reapack name="Detect Long Pauses.lua" type="script" desc="Detect Long Pauses Across Selected Tracks">
+      <version name="1.1" author="David Winter" time="2026-12-26T23:01:03Z">
+        <changelog><![CDATA[Initial ReaPack release. Marks pauses longer than 1.2 seconds across the selected tracks.]]></changelog>
+        <source main="main">https://github.com/thenarratorUK/reascripts/raw/65641f9fee1655d41f305b68ed0e8082dfb6b9d6/Detect%20Long%20Pauses.lua</source>
+      </version>
+    </reapack>
     <reapack name="Disable ReaGate.lua" type="script" desc="Disable ReaGate">
       <version name="1.0" author="David Winter" time="2026-04-17T19:52:02Z">
         <source main="main">https://github.com/thenarratorUK/reascripts/raw/294314dba877f5aaf60933fa0d09f2755f29aeea/Disable%20ReaGate.lua</source>
@@ -268,6 +274,12 @@
     <reapack name="FInd Next Multitake Item.lua" type="script" desc="FInd Next Multitake Item">
       <version name="1.0" author="David Winter" time="2026-04-17T19:52:02Z">
         <source main="main">https://github.com/thenarratorUK/reascripts/raw/294314dba877f5aaf60933fa0d09f2755f29aeea/FInd%20Next%20Multitake%20Item.lua</source>
+      </version>
+    </reapack>
+    <reapack name="Find Text in Item Notes.lua" type="script" desc="Find Text in Item Notes">
+      <version name="1.0" author="David Winter" time="2026-12-26T23:01:03Z">
+        <changelog><![CDATA[Initial ReaPack release. Finds and selects the items whose notes best match typed text.]]></changelog>
+        <source main="main">https://github.com/thenarratorUK/reascripts/raw/65641f9fee1655d41f305b68ed0e8082dfb6b9d6/Find%20Text%20in%20Item%20Notes.lua</source>
       </version>
     </reapack>
     <reapack name="Increase Peak Display.lua" type="script" desc="Increase Peak Display">
