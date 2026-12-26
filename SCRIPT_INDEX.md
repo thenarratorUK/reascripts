@@ -2,7 +2,7 @@
 
 Index of the scripts currently published in this repository. The ReaPack `index.xml` is the install manifest; this file is the plain-language reference.
 
-Total public scripts indexed: 70
+Total public scripts indexed: 80
 
 > **Legacy workflow note:** The breath-detection/reduction workflow, the automated click-detection/reduction workflow, and `Re-Import Rendered Files.lua` are retained for reference and experimentation but are **not part of David Winter's current production workflow**. The two Click Double-Checker scripts are separate tail-click QC tools and remain current.
 
@@ -11,10 +11,12 @@ Total public scripts indexed: 70
 | Effect | What it does | Notes |
 | --- | --- | --- |
 | `TriLevelerPro.jsfx` | Learns a voice-level target and room-tone threshold, then applies limited fast, medium and slow voice correction while preserving ambience outside speech. | Early beta; includes live learning progress. |
+| `Adaptive Phase Rotator.jsfx` | Rotates the phase of a mono narration track using learned, adaptive, or learned-plus-adaptive modes. | Early beta. Installs with its learning action. |
 | `Adapterer.jsfx` | Learns a narration baseline and optionally matches it to one of 14 embedded voice-reference profiles. | Beta release. |
 | `AllAGater.jsfx` | Applies a three-knee gate with a quiet-input attenuation shelf, a closed-state transfer graph, and peak-hold metering. | [Transfer controls and version 2 compatibility](README.md#allagater-transfer-controls). |
 | `Compressorer.jsfx` | Applies two or three gentle serial compressor stages with linked or manual setup and ReaComp-style timing. | Early beta. |
 | `Expanderer.jsfx` | Applies maximum attenuation near Threshold, then progressively returns to unity toward a lower Target. | Early beta. |
+| `Remote Recorder Input Tap.jsfx` | Passes the selected microphone input to the Remote Recorder extension. | Installed with Remote Recorder; not intended for use alone. |
 
 ## Legacy breath workflow
 
@@ -86,6 +88,8 @@ These automated detection/reduction scripts belong to the same older cleanup sys
 | `ADR Script Import.lua` | Imports ADR CSV data and creates named project regions. | Uses the ADR folder convention. |
 | `Build_and_Update_from_Sources.lua` | Builds or updates a project timeline from a single Sources CSV, inserting placeholders or takes. | Uses the Sources folder convention. |
 | `Bulk Import Pozotron Pickups.lua` | Imports Pozotron-style pickup CSV marker files and aligns them to matching regions. | Pickup import workflow. |
+| `Bulk Import Hero Pickups.lua` | Imports pickup CSVs exported from The Narrator's Hero and places them inside the matching chapter regions, skipping pickups already in the project. | Put the CSVs in a `Hero Pickups` folder beside the saved project. |
+| `Script Sync Add Pickup Region.lua` | Lets Script Sync and Proofer in The Narrator's Hero add, reword, remove and restore numbered pickup regions, and follow playback in the matching open project. | Run by the app through REAPER's web interface. |
 | `Re-Import Rendered Files.lua` | Reimports rendered files and rebuilds the Breaths/Renders workflow state. | **Legacy workflow.** Belongs to the former breath/click cleanup system. |
 | `Pay Calculator.lua` | Calculates pay from selected-track take filenames and matching Sources CSV data. | Business workflow helper. |
 | `Change_Project_Start_Time.lua` | Sets the project start-time offset from the edit cursor. | Uses SWS/S&M. |
@@ -105,6 +109,7 @@ These automated detection/reduction scripts belong to the same older cleanup sys
 | `Copy Automation from First Item to All Subsequent Items In Track.lua` | Uses one selected child-track item as the automation template for later items on that same child track. | Manual selected-item template variant. |
 | `Copy all Track Items to End for FX Learning.lua` | Copies selected tracks items sequentially after the project end for FX learning. | FX-learning helper. |
 | `List TakeFX on Track.lua` | Lists take FX used by items on the first selected track. | Diagnostic helper. |
+| `Learn Adaptive Phase Rotator from Time Selection.lua` | Analyses the time selection on the selected track to set up Adaptive Phase Rotator. | Installs with Adaptive Phase Rotator. Requires REAPER 7 and SWS/S&M. |
 | `Increase Peak Display.lua` | Increases REAPER peak display gain. | Uses SWS/S&M. |
 | `Decrease Peak Display.lua` | Decreases REAPER peak display gain. | Uses SWS/S&M. |
 | `Reset Peak Display to 0.lua` | Resets REAPER peak display gain to 0 dB. | Uses SWS/S&M. |

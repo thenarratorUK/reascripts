@@ -61,6 +61,7 @@ These scripts are public, but some still assume a narration-oriented project lay
 - `ADR Script Import.lua` expects `../ADR/Import.csv` relative to the current project.
 - `Build_and_Update_from_Sources.lua` expects a `../Sources` folder and a single CSV there.
 - `Bulk Import Pozotron Pickups.lua` expects a `Pozotron` folder inside the project directory.
+- `Bulk Import Hero Pickups.lua` expects a `Hero Pickups` folder beside the saved project, with each CSV named after its chapter region.
 - `Pay Calculator.lua` expects a `../Sources` CSV layout.
 - `Re-Import Rendered Files.lua` expects a `Breaths` track, a `00 Opening Credits` region, and a `Renders` folder. This script belongs to the **legacy breath/click cleanup workflow** and is not part of the current recommended production workflow.
 - The scripts documented under the legacy breath and automated-click sections of `SCRIPT_INDEX.md` assume track names such as `Breaths`, `Clicks`, and `Renders`; they are retained for reference rather than as the current workflow.
